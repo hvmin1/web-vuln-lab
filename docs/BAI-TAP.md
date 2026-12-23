@@ -1,53 +1,64 @@
-# Bài tập — Web Vuln Lab
+# Bài tập — MinhHa Store & Blog (Web Vuln Lab v2)
 
-Làm theo thứ tự. Mỗi bài ghi lại 3 thứ vào sổ tay của bạn:
-**lỗi nằm ở đâu trong code — payload nào chứng minh được — vá thế nào.**
+Cách làm mỗi bài: làm ở chế độ **VULNERABLE** trước, ghi lại
+**lỗi nằm ở đâu — payload nào chứng minh được — vá thế nào**,
+rồi gạt sang **SECURE** thử lại cùng payload.
 Đáp án ở `DAP-AN-VA-CACH-VA.md`, đừng mở trước khi tự thử.
 
-## 1. Reflected XSS — `/xss/reflected?q=Ha`
-Mục tiêu: làm trình duyệt chạy JavaScript từ tham số `q` (hiện `alert(1)`
-là đạt). Sau đó thử payload không dùng thẻ `<script>`.
+Tài khoản mẫu: `ha/ha123` (user), `author/author123` (author),
+`admin/admin123` (admin).
 
-## 2. Stored XSS — `/xss/stored`
-Mục tiêu: gửi bình luận chứa JavaScript, tải lại trang vẫn chạy.
+## 1. Reflected XSS — tìm kiếm sản phẩm
+Vào Shop, tìm một từ khoá bình thường rồi để ý từ khoá hiện lại ở đâu.
+Mục tiêu: làm trình duyệt chạy JavaScript từ ô tìm kiếm.
+
+## 2. Stored XSS — bình luận bài viết
+Đăng nhập `ha`, vào một bài blog và bình luận.
+Mục tiêu: bình luận chứa JavaScript, người khác mở bài viết là chạy.
 Câu hỏi: vì sao Stored XSS nguy hiểm hơn Reflected XSS?
 
-## 3. DOM XSS — `/xss/dom?name=Ha`
-Mục tiêu: chạy JavaScript chỉ bằng sửa URL. Mở View Source, chỉ ra
-**source** (dữ liệu vào) và **sink** (nơi dữ liệu bị đưa vào DOM) là gì.
+## 3. DOM XSS — lời chào trang chủ
+Trang chủ nhận tham số `?name=`. Mở View Source, chỉ ra **source**
+(dữ liệu vào) và **sink** (nơi dữ liệu vào DOM), rồi chạy JavaScript
+chỉ bằng sửa URL.
 
-## 4. SQL Injection — `/sqli`
-Mục tiêu: đăng nhập thành `admin` mà không biết mật khẩu admin
-(tài khoản thường để kiểm tra form: `ha / ha123`).
-Thử thêm: gửi một dấu `'` duy nhất và đọc thông báo lỗi — lỗi đó
-cho bạn biết điều gì về câu SQL phía sau?
+## 4. SQL Injection — đăng nhập / tìm kiếm
+Mục tiêu: đăng nhập thành `admin` mà không biết mật khẩu admin.
+Thử thêm: gửi một dấu `'` ở ô tìm kiếm và đọc thông báo lỗi —
+lỗi đó cho bạn biết điều gì về câu SQL phía sau?
 
-## 5. IDOR — `/idor/profile?id=1`
-Mục tiêu: bạn là user `id=1`, hãy đọc được ghi chú riêng của admin.
-Câu hỏi: server đã kiểm tra gì, và thiếu kiểm tra gì?
+## 5. IDOR — hồ sơ và đơn hàng
+Đăng nhập `ha`, mở hồ sơ của mình và một đơn hàng của mình.
+Mục tiêu: đọc hồ sơ (gồm ghi chú riêng, API key) và đơn hàng
+của người khác chỉ bằng sửa tham số trên URL.
 
-## 6. Broken Access Control — `/admin`
-Mục tiêu: vào trang admin khi chưa đăng nhập gì cả.
-So sánh với bài 5: hai lỗi này giống và khác nhau chỗ nào?
+## 6. Broken Access Control — Admin và bài nháp
+Mục tiêu 1: vào trang `/admin` khi chưa đăng nhập.
+Mục tiêu 2: đọc bài viết nháp chưa công bố (gợi ý: các bài đã đăng
+có id 1–3, thử id tiếp theo).
+Câu hỏi: hai lỗi này khác IDOR ở chỗ nào?
 
-## 7. CSRF — `/csrf/change-email`
-Trước hết bấm "Đăng nhập demo (ha)" ở thanh điều hướng.
-Mục tiêu: email của `ha` bị đổi thành email của kẻ tấn công mà `ha`
-không tự bấm nút đổi (dùng trang giả `/csrf/attacker` trong lab).
+## 7. CSRF — đổi email
+Đăng nhập `ha`, vào Cài đặt xem email hiện tại, rồi mở trang giả mạo
+trong lab `/lab/csrf-attacker`.
+Mục tiêu: email bị đổi mà bạn không tự bấm nút đổi.
 Câu hỏi: trình duyệt đã tự gửi kèm thứ gì khiến server tin yêu cầu đó?
+Sau đó gạt SECURE và làm lại: vì sao lần này bị chặn?
 
-## 8. Open Redirect — `/redirect?url=/`
-Mục tiêu: tạo một link bắt đầu bằng domain của lab nhưng đưa người dùng
-sang một trang bên ngoài. Vì sao lỗi "nhẹ" này vẫn bị lợi dụng để lừa đảo?
+## 8. Open Redirect — link ưu đãi
+Trang chủ có link ưu đãi qua `/go?url=...`.
+Mục tiêu: tạo link bắt đầu bằng domain của shop nhưng đưa người dùng
+sang một trang bên ngoài. Vì sao lỗi "nhẹ" này vẫn bị lợi dụng lừa đảo?
 
-## 9. Path Traversal — `/files?file=welcome.txt`
-Mục tiêu: đọc file `secret.txt` nằm **ngoài** thư mục `lab_files/`.
+## 9. Path Traversal — tải tài liệu
+Mục Tài liệu tải file từ thư mục `lab_files/`.
+Mục tiêu: đọc file `secret.txt` nằm **ngoài** thư mục đó.
 
-## 10. Information Disclosure — `/debug`
-Mục tiêu: tìm thông tin nội bộ không nên lộ, gồm cả một file cấu hình
-quen thuộc ở thư mục gốc của web.
+## 10. Information Disclosure
+Mục tiêu: tìm thông tin nội bộ không nên lộ, gồm một trang debug
+và một file cấu hình quen thuộc ở gốc web.
 
 ## Bài tự vá (quan trọng nhất)
-Chọn 2 bài bất kỳ, tự sửa `app.py` cho an toàn, chạy lại và chứng minh
-payload cũ không còn tác dụng nữa. Gợi ý đối chiếu: `/secure/xss` và
-`/secure/profile` là mẫu đã vá sẵn.
+Chọn 2 bài, tự sửa nhánh VULNERABLE trong `app.py` cho an toàn
+(không nhìn nhánh SECURE), chạy lại và chứng minh payload cũ hết tác dụng.
+Sau đó so sánh cách vá của bạn với nhánh SECURE và đáp án.

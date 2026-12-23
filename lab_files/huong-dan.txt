@@ -1,0 +1,4 @@
+Huong dan mua hang tai MinhHa Store (file mau trong lab):
+1. Chon san pham o muc Shop.
+2. Them vao gio hang, dang nhap de thanh toan.
+3. Xem trang thai don o muc Don hang.
