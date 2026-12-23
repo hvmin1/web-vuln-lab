@@ -1,2 +1,2 @@
 Chao mung ban den voi Web Vuln Lab!
-Day la file cong khai trong thu muc lab_files, ai doc cung duoc.
+Day la file cong khai trong thu muc lab_files
