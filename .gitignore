@@ -1,0 +1,4 @@
+# Du lieu sinh ra khi chay lab, khong dua len GitHub
+lab.db
+__pycache__/
+*.pyc
