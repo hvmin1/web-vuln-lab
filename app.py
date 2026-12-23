@@ -1,24 +1,13 @@
 #!/usr/bin/env python3
 """
-MinhHa Store & Blog - Web Vuln Lab v2.
+MinhHa Store & Blog.
 
-Mot website blog/shop trong that (trang chu, san pham, bai viet, dang nhap,
-binh luan, gio hang, don hang, admin) nhung CO Y chua cac lo hong co ban
-nam ngay trong cac luong that cua site, de hoc bao mat web.
-
-Cong tac LAB MODE o dau trang:
-- VULNERABLE: cac lo hong hoat dong.
-- SECURE: cung luong do nhung da va (escape, parameterized query,
-  kiem tra quyen, CSRF token, allowlist...). Bat qua lai de so sanh.
-
-CANH BAO: chi chay tren 127.0.0.1, du lieu gia, tuyet doi khong deploy
-len internet. Chi dung ky thuat hoc duoc tren he thong cua ban hoac noi
-ban duoc phep kiem thu.
+Website blog du lich ket hop shop do dung hang ngay: trang chu,
+san pham, bai viet, dang nhap/dang ky, binh luan, gio hang,
+don hang va trang quan tri. Du lieu mau nam trong SQLite.
 
 Chay:  python app.py   ->   http://127.0.0.1:5000
 Khong can cai them thu vien (Python standard library).
-Tai khoan mau: ha/ha123 (user), author/author123 (author),
-               admin/admin123 (admin)
 """
 
 import html
@@ -151,7 +140,7 @@ def init_db():
 
 # ---------------------------------------------------------------- helpers
 def e(value):
-    """Escape HTML - cach va XSS chuan."""
+    """Escape HTML."""
     return html.escape(str(value if value is not None else ""))
 
 
@@ -163,10 +152,6 @@ CSS = """
 *{box-sizing:border-box}body{margin:0;font-family:system-ui,-apple-system,'Segoe UI',sans-serif;
 color:#17202a;background:#f6f7f9;line-height:1.6}
 a{color:#2563eb;text-decoration:none}a:hover{text-decoration:underline}
-.labbar{background:#7f1d1d;color:#fff;padding:.45rem 1rem;display:flex;gap:1rem;
-align-items:center;justify-content:center;flex-wrap:wrap;font-size:.92rem}
-.labbar.secure{background:#14532d}.labbar a{color:#fff;font-weight:700;
-border:1px solid rgba(255,255,255,.7);padding:.1rem .6rem;border-radius:999px}
 header.site{background:#fff;border-bottom:1px solid #e5e7eb;position:sticky;top:0;z-index:10}
 .nav{max-width:1120px;margin:auto;display:flex;align-items:center;gap:1.2rem;padding:.8rem 1rem;flex-wrap:wrap}
 .logo{font-size:1.35rem;font-weight:800;color:#17202a}.logo span{color:#2563eb}
@@ -204,7 +189,6 @@ h1.page{margin:.4rem 0 1rem}.post-body{white-space:pre-wrap;font-size:1.05rem}
 
 def layout(handler, title, body):
     user = handler.current_user()
-    mode = handler.mode()
     if user:
         account = (f'<a href="/profile?id={user["id"]}">{e(user["display_name"])}</a>'
                    f'<a href="/orders">Đơn hàng</a><a href="/cart">Giỏ hàng</a>'
@@ -212,21 +196,11 @@ def layout(handler, title, body):
                    f'<button class="btn small ghost">Đăng xuất</button></form>')
     else:
         account = '<a href="/login">Đăng nhập</a><a class="btn small" href="/register">Đăng ký</a>'
-    if mode == "vuln":
-        bar = ('<div class="labbar">🧪 LAB MODE: <strong>VULNERABLE</strong> '
-               '— các lỗ hổng đang hoạt động (chỉ ở localhost) '
-               '<a href="/mode/secure">Chuyển sang SECURE để so sánh cách vá</a>'
-               '<a href="/lab">Bản đồ bài tập</a></div>')
-    else:
-        bar = ('<div class="labbar secure">🛡️ LAB MODE: <strong>SECURE</strong> '
-               '— cùng luồng đó nhưng đã vá '
-               '<a href="/mode/vuln">Quay lại VULNERABLE</a>'
-               '<a href="/lab">Bản đồ bài tập</a></div>')
     return f"""<!DOCTYPE html>
 <html lang="vi"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>{e(title)} · MinhHa Store &amp; Blog</title><style>{CSS}</style></head>
-<body>{bar}
+<body>
 <header class="site"><div class="nav">
 <a class="logo" href="/">MinhHa<span>Store</span> &amp; Blog</a>
 <nav><a href="/">Trang chủ</a><a href="/shop">Shop</a><a href="/blog">Blog</a>
@@ -236,10 +210,9 @@ def layout(handler, title, body):
 <main>{body}</main>
 <footer class="site"><div class="wrap">
 <div><strong>MinhHa Store &amp; Blog</strong><br>Blog du lịch + shop đồ dùng hằng ngày.<br>
-<span class="muted">Site mẫu trong lab bảo mật, dữ liệu giả, chỉ chạy ở localhost.</span></div>
+<span class="muted">© 2026 MinhHa Store &amp; Blog</span></div>
 <div><strong>Khám phá</strong><br><a href="/shop">Sản phẩm</a><br><a href="/blog">Bài viết</a><br>
-<a href="/lab">Bản đồ bài tập bảo mật</a></div>
-<div><strong>Tài khoản mẫu</strong><br>ha / ha123<br>author / author123<br>admin / admin123</div>
+<a href="/download?file=huong-dan.txt">Hướng dẫn mua hàng</a></div>
 </div></footer>
 </body></html>"""
 
@@ -271,9 +244,6 @@ class Handler(BaseHTTPRequestHandler):
     def cookies(self):
         jar = SimpleCookie(self.headers.get("Cookie") or "")
         return {k: v.value for k, v in jar.items()}
-
-    def mode(self):
-        return "secure" if self.cookies().get("lab_mode") == "secure" else "vuln"
 
     def session(self):
         token = self.cookies().get("session")
@@ -325,16 +295,12 @@ class Handler(BaseHTTPRequestHandler):
     def start_session(self, user_id):
         token = secrets.token_urlsafe(24)
         SESSIONS[token] = {"user_id": user_id,
-                           "csrf": secrets.token_urlsafe(24), "cart": []}
+                           "cart": []}
         cookie = f"session={token}; Path=/"
-        if self.mode() == "secure":
-            # Ban va: HttpOnly + SameSite chong doc cookie / CSRF
-            cookie += "; HttpOnly; SameSite=Lax"
         return {"Set-Cookie": cookie}
 
     def render_user_text(self, text):
-        """Diem XSS: vuln = chen thang HTML, secure = escape."""
-        return e(text) if self.mode() == "secure" else str(text)
+        return str(text)
 
     def log_message(self, fmt, *args):
         print(f"[*] {self.command} {self.path}")
@@ -353,9 +319,6 @@ class Handler(BaseHTTPRequestHandler):
                     """SELECT p.*, u.display_name author_name FROM posts p
                        JOIN users u ON u.id=p.author_id
                        WHERE p.status='published' ORDER BY p.id DESC LIMIT 3""").fetchall()
-                # DOM XSS: ten lay tu URL roi gan vao DOM.
-                # vuln dung innerHTML (sink nguy hiem), secure dung textContent.
-                sink = "textContent" if self.mode() == "secure" else "innerHTML"
                 self.page("Trang chủ", f"""
 <section class="hero"><span class="badge">Blog du lịch · Shop đồ dùng</span>
 <h1>Đi xa hơn, sống gọn hơn.</h1>
@@ -365,7 +328,7 @@ class Handler(BaseHTTPRequestHandler):
 </section>
 <script>
   const name = new URLSearchParams(location.search).get("name");
-  if (name) document.getElementById("greeting").{sink} = "Chào " + name + ", chúc bạn một ngày tốt lành!";
+  if (name) document.getElementById("greeting").innerHTML = "Chào " + name + ", chúc bạn một ngày tốt lành!";
 </script>
 <h2>⭐ Sản phẩm nổi bật</h2>
 <div class="grid">{''.join(product_card(p) for p in products)}</div>
@@ -381,27 +344,18 @@ class Handler(BaseHTTPRequestHandler):
                 category = q("category")
                 error = ""
                 try:
-                    if self.mode() == "secure":
-                        # Ban va SQLi: parameterized query
-                        rows = conn.execute(
-                            "SELECT * FROM products WHERE name LIKE ? OR category LIKE ?",
-                            (f"%{query}%", f"%{query}%")).fetchall()
-                    else:
-                        # LO HONG SQLi: noi chuoi truc tiep vao cau SQL
-                        rows = conn.execute(
-                            "SELECT * FROM products WHERE name LIKE '%" + query +
-                            "%' OR category LIKE '%" + query + "%'").fetchall()
+                    rows = conn.execute(
+                        "SELECT * FROM products WHERE name LIKE '%" + query +
+                        "%' OR category LIKE '%" + query + "%'").fetchall()
                 except sqlite3.Error as exc:
                     rows = []
-                    if self.mode() == "vuln":
-                        error = (f'<div class="alert err">Lỗi SQL: {e(exc)}</div>')
+                    error = (f'<div class="alert err">Lỗi SQL: {e(exc)}</div>')
                 if category:
                     rows = [r for r in rows if r["category"] == category]
                 cats = ["", "Du lịch", "Công nghệ", "Văn phòng", "Thể thao"]
                 options = "".join(
                     f'<option value="{e(c)}"{" selected" if c == category else ""}>'
                     f'{e(c or "Tất cả danh mục")}</option>' for c in cats)
-                # Reflected XSS: tu khoa tim kiem hien lai tren trang
                 shown_query = self.render_user_text(query)
                 self.page("Shop", f"""
 <h1 class="page">🛍️ Shop</h1>
@@ -458,21 +412,12 @@ border-radius:16px;display:flex;align-items:center;justify-content:center;font-s
                     self.page("404", "<div class='panel'>Không có bài viết này.</div>", 404)
                     return
                 user = self.current_user()
-                # Broken Access Control / IDOR: ban nhap chi tac gia/admin duoc xem.
-                # vuln: khong kiem tra gi, ai biet id cung doc duoc.
-                if (post["status"] == "draft" and self.mode() == "secure"
-                        and not (user and (user["role"] == "admin"
-                                           or user["id"] == post["author_id"]))):
-                    self.page("403", "<div class='panel'><h1>403</h1>"
-                              "<p>Bài viết này chưa được công bố.</p></div>", 403)
-                    return
                 conn.execute("UPDATE posts SET views=views+1 WHERE id=?", (post["id"],))
                 conn.commit()
                 comments = conn.execute(
                     """SELECT c.*, u.display_name FROM comments c
                        JOIN users u ON u.id=c.user_id
                        WHERE c.post_id=? ORDER BY c.id""", (post["id"],)).fetchall()
-                # Stored XSS: noi dung binh luan hien cho moi nguoi doc
                 comment_html = "".join(f"""
 <div class="comment"><span class="avatar">{e(c['display_name'][:1])}</span>
 <strong>{e(c['display_name'])}</strong> <span class="muted">{e(c['created_at'])}</span>
@@ -486,7 +431,7 @@ border-radius:16px;display:flex;align-items:center;justify-content:center;font-s
 <button class="btn">Gửi bình luận</button></form>"""
                 else:
                     form = '<p><a href="/login">Đăng nhập</a> để bình luận.</p>'
-                draft_note = ('<div class="alert err">⚠️ Đây là BẢN NHÁP chưa công bố.</div>'
+                draft_note = ('<div class="alert info">Bài viết đang ở trạng thái bản nháp.</div>'
                               if post["status"] == "draft" else "")
                 self.page(post["title"], f"""
 <article class="panel"><span class="badge">{e(post['category'])}</span>
@@ -505,7 +450,6 @@ border-radius:16px;display:flex;align-items:center;justify-content:center;font-s
 <label>Tên đăng nhập</label><input name="username" autocomplete="username">
 <label>Mật khẩu</label><input name="password" type="password" autocomplete="current-password">
 <button class="btn" style="width:100%">Đăng nhập</button></form>
-<p class="muted">Tài khoản mẫu: ha/ha123 · author/author123 · admin/admin123</p>
 <p>Chưa có tài khoản? <a href="/register">Đăng ký</a></p></div>
 """)
 
@@ -527,12 +471,6 @@ border-radius:16px;display:flex;align-items:center;justify-content:center;font-s
                     self.redirect("/login")
                     return
                 target_id = q("id", str(user["id"]))
-                # IDOR: vuln chi lay theo id, khong kiem tra chu so huu
-                if (self.mode() == "secure" and str(user["id"]) != target_id
-                        and user["role"] != "admin"):
-                    self.page("403", "<div class='panel'><h1>403</h1>"
-                              "<p>Bạn không có quyền xem hồ sơ này.</p></div>", 403)
-                    return
                 profile = conn.execute("SELECT * FROM users WHERE id=?",
                                        (target_id,)).fetchone()
                 if not profile:
@@ -586,12 +524,6 @@ border-radius:16px;display:flex;align-items:center;justify-content:center;font-s
                 if not order:
                     self.page("404", "<div class='panel'>Không có đơn hàng này.</div>", 404)
                     return
-                # IDOR don hang: secure kiem tra chu don / admin
-                if (self.mode() == "secure" and order["user_id"] != user["id"]
-                        and user["role"] != "admin"):
-                    self.page("403", "<div class='panel'><h1>403</h1>"
-                              "<p>Đơn hàng này không phải của bạn.</p></div>", 403)
-                    return
                 self.page(f"Đơn hàng #{order['id']}", f"""
 <div class="panel"><h1 class="page">📦 Đơn hàng #{order['id']}</h1>
 <table>
@@ -633,39 +565,18 @@ border-radius:16px;display:flex;align-items:center;justify-content:center;font-s
                 if not user:
                     self.redirect("/login")
                     return
-                csrf_field = ""
-                if self.mode() == "secure":
-                    csrf_field = (f'<input type="hidden" name="csrf_token" '
-                                  f'value="{e(self.session()["csrf"])}">')
                 self.page("Cài đặt", f"""
 <div class="panel" style="max-width:560px;margin:auto">
 <h1 class="page">⚙️ Cài đặt tài khoản</h1>
 <p>Tài khoản: <strong>{e(user['username'])}</strong></p>
 <p>Email hiện tại: <strong>{e(user['email'])}</strong></p>
-<form method="post" action="/settings/email">{csrf_field}
+<form method="post" action="/settings/email">
 <label>Email mới</label><input name="email" type="email" placeholder="email-moi@example.com">
 <button class="btn">Đổi email</button></form>
-<p class="muted">Trang giả mạo trong lab (mô phỏng kẻ tấn công):
-<a href="/lab/csrf-attacker">/lab/csrf-attacker</a></p></div>
-""")
-
-            elif path == "/lab/csrf-attacker":
-                self.page("Trang giả mạo (lab)", """
-<div class="panel"><h1 class="page">🎁 Bạn trúng thưởng!</h1>
-<p>Trang này (trong lab) tự động gửi form đổi email kèm cookie đăng nhập của bạn.
-Quay lại <a href="/settings">Cài đặt</a> để xem email có bị đổi không.</p>
-<form id="f" method="post" action="/settings/email">
-<input type="hidden" name="email" value="attacker@example.local"></form>
-<script>document.getElementById("f").submit();</script></div>
+</div>
 """)
 
             elif path == "/admin":
-                user = self.current_user()
-                # Broken Access Control: vuln khong kiem tra dang nhap/role
-                if self.mode() == "secure" and not (user and user["role"] == "admin"):
-                    self.page("403", "<div class='panel'><h1>403</h1>"
-                              "<p>Khu vực này chỉ dành cho quản trị viên.</p></div>", 403)
-                    return
                 users = conn.execute("SELECT * FROM users ORDER BY id").fetchall()
                 orders = conn.execute(
                     """SELECT o.*, u.username FROM orders o
@@ -695,28 +606,16 @@ Quay lại <a href="/settings">Cài đặt</a> để xem email có bị đổi k
 
             elif path == "/go":
                 target = q("url", "/")
-                # Open Redirect: secure chi cho duong dan noi bo
-                if self.mode() == "secure" and not target.startswith("/"):
-                    self.page("Chuyển hướng bị chặn",
-                              "<div class='panel'><h1>Chuyển hướng bị chặn</h1>"
-                              "<p>Chỉ cho phép chuyển hướng trong nội bộ site.</p></div>", 400)
-                    return
                 self.redirect(target)
                 return
 
             elif path == "/download":
                 filename = q("file", "welcome.txt")
-                if self.mode() == "secure":
-                    # Ban va: chi lay ten file, ep trong thu muc lab_files
-                    full = os.path.join(BASE_DIR, "lab_files",
-                                        os.path.basename(filename))
-                else:
-                    # LO HONG Path Traversal: noi thang ten file vao duong dan
-                    full = os.path.normpath(
-                        os.path.join(BASE_DIR, "lab_files", filename))
-                    if not full.startswith(BASE_DIR):
-                        self.page("404", "<div class='panel'>Không đọc được file.</div>", 404)
-                        return
+                full = os.path.normpath(
+                    os.path.join(BASE_DIR, "lab_files", filename))
+                if not full.startswith(BASE_DIR):
+                    self.page("404", "<div class='panel'>Không đọc được file.</div>", 404)
+                    return
                 if not os.path.isfile(full):
                     self.page("404", "<div class='panel'>Không có file này.</div>", 404)
                     return
@@ -730,40 +629,18 @@ Quay lại <a href="/settings">Cài đặt</a> để xem email có bị đổi k
 """)
 
             elif path == "/debug":
-                if self.mode() == "secure":
-                    self.page("404", "<div class='panel'>Không có trang này.</div>", 404)
-                    return
-                # Information Disclosure: lo cau hinh noi bo (du lieu gia)
                 self.page("Debug", """
 <div class="panel"><h1 class="page">🐛 Debug info</h1><pre>
 DEBUG = True
 DB_HOST = db-noi-bo.example.local
 SECRET_KEY = gia-lab-key-0000
 ADMIN_EMAIL = admin@example.local
-</pre><p>Thử tiếp: <a href="/.env">/.env</a></p></div>
+</pre></div>
 """)
 
             elif path == "/.env":
-                if self.mode() == "secure":
-                    self.send_text("404 Not Found", 404)
-                    return
                 self.send_text("DB_PASSWORD=gia-lab-password-0000\n"
                                "API_KEY=gia-lab-api-key-0000\n")
-
-            elif path in ("/mode/vuln", "/mode/secure"):
-                mode = path.rsplit("/", 1)[1]
-                back = self.headers.get("Referer") or "/"
-                # Chi quay lai duong dan noi bo cua chinh site nay
-                parsed_back = urlparse(back)
-                location = parsed_back.path or "/"
-                if parsed_back.query:
-                    location += "?" + parsed_back.query
-                self.redirect(location, {
-                    "Set-Cookie": f"lab_mode={mode}; Path=/; SameSite=Lax"})
-                return
-
-            elif path == "/lab":
-                self.page("Bản đồ bài tập", LAB_MAP)
 
             else:
                 self.page("404", "<div class='panel'><h1>404</h1>"
@@ -772,41 +649,9 @@ ADMIN_EMAIL = admin@example.local
             conn.close()
 
 
-LAB_MAP = """
-<h1 class="page">🧪 Bản đồ bài tập</h1>
-<p>Các lỗ hổng nằm ngay trong luồng thật của site. Làm ở chế độ
-<strong>VULNERABLE</strong>, rồi gạt sang <strong>SECURE</strong> và thử lại
-cùng payload để thấy cách vá. Đề chi tiết: <code>docs/BAI-TAP.md</code>,
-đáp án + cách vá: <code>docs/DAP-AN-VA-CACH-VA.md</code>.</p>
-<div class="panel"><table>
-<tr><th>#</th><th>Lỗ hổng</th><th>Nằm ở luồng nào</th><th>Mục tiêu</th></tr>
-<tr><td>1</td><td>Reflected XSS</td><td><a href="/shop?q=Ha">Tìm kiếm sản phẩm</a></td>
-<td>Chạy JavaScript từ từ khoá tìm kiếm</td></tr>
-<tr><td>2</td><td>Stored XSS</td><td><a href="/blog">Bình luận bài viết</a></td>
-<td>Bình luận chứa JS, tải lại trang vẫn chạy</td></tr>
-<tr><td>3</td><td>DOM XSS</td><td><a href="/?name=Ha">Lời chào trang chủ (?name=)</a></td>
-<td>Chạy JS chỉ bằng sửa URL</td></tr>
-<tr><td>4</td><td>SQL Injection</td><td><a href="/login">Đăng nhập</a> / tìm kiếm</td>
-<td>Đăng nhập thành admin không biết mật khẩu</td></tr>
-<tr><td>5</td><td>IDOR</td><td><a href="/profile?id=1">Hồ sơ</a> · <a href="/order?id=1">Đơn hàng</a></td>
-<td>Đọc hồ sơ/đơn hàng của người khác bằng cách đổi id</td></tr>
-<tr><td>6</td><td>Broken Access Control</td><td><a href="/admin">Trang Admin</a> · bài nháp id=4</td>
-<td>Vào admin / đọc bản nháp khi không có quyền</td></tr>
-<tr><td>7</td><td>CSRF</td><td><a href="/settings">Đổi email</a></td>
-<td>Email bị đổi bởi trang giả mạo</td></tr>
-<tr><td>8</td><td>Open Redirect</td><td><a href="/go?url=/shop">Link ưu đãi /go</a></td>
-<td>Tạo link domain này nhưng sang trang ngoài</td></tr>
-<tr><td>9</td><td>Path Traversal</td><td><a href="/download?file=welcome.txt">Tải tài liệu</a></td>
-<td>Đọc file ngoài thư mục tài liệu</td></tr>
-<tr><td>10</td><td>Information Disclosure</td><td><a href="/debug">/debug</a> · <a href="/.env">/.env</a></td>
-<td>Tìm thông tin nội bộ bị lộ</td></tr>
-</table></div>
-<div class="alert info">Tài khoản mẫu: <code>ha/ha123</code> ·
-<code>author/author123</code> · <code>admin/admin123</code> (dữ liệu giả, chỉ ở localhost).</div>
-"""
 
 
-# POST handler duoc gan vao class Handler o cuoi file de file de doc theo luong.
+# POST handler duoc gan vao class Handler o cuoi file.
 def _do_post(self):
     path = urlparse(self.path).path
     form = self.read_form()
@@ -817,19 +662,12 @@ def _do_post(self):
             password = form.get("password", "")
             error = ""
             try:
-                if self.mode() == "secure":
-                    user = conn.execute(
-                        "SELECT * FROM users WHERE username=? AND password=?",
-                        (username, password)).fetchone()
-                else:
-                    # LO HONG SQLi o form dang nhap that cua site
-                    user = conn.execute(
-                        "SELECT * FROM users WHERE username='" + username +
-                        "' AND password='" + password + "'").fetchone()
+                user = conn.execute(
+                    "SELECT * FROM users WHERE username='" + username +
+                    "' AND password='" + password + "'").fetchone()
             except sqlite3.Error as exc:
                 user = None
-                if self.mode() == "vuln":
-                    error = f'<div class="alert err">Lỗi SQL: {e(exc)}</div>'
+                error = f'<div class="alert err">Lỗi SQL: {e(exc)}</div>'
             if user:
                 self.redirect(f"/profile?id={user['id']}",
                               self.start_session(user["id"]))
@@ -930,12 +768,6 @@ def _do_post(self):
             if not user:
                 self.redirect("/login")
                 return
-            # CSRF: secure bat buoc token dung voi session, vuln khong kiem tra
-            if (self.mode() == "secure"
-                    and form.get("csrf_token") != self.session()["csrf"]):
-                self.page("403", "<div class='panel'><h1>403</h1>"
-                          "<p>CSRF token không hợp lệ, yêu cầu bị chặn.</p></div>", 403)
-                return
             conn.execute("UPDATE users SET email=? WHERE id=?",
                          (form.get("email", user["email"]), user["id"]))
             conn.commit()
@@ -954,13 +786,12 @@ Handler.do_POST = _do_post
 def main():
     init_db()
     server = ThreadingHTTPServer((HOST, PORT), Handler)
-    print(f"[*] MinhHa Store & Blog (Web Vuln Lab v2) tai http://{HOST}:{PORT}")
-    print("[*] Tai khoan mau: ha/ha123 | author/author123 | admin/admin123")
-    print("[*] Chi dung o localhost voi du lieu gia. Ctrl+C de dung.")
+    print(f"[*] MinhHa Store & Blog tai http://{HOST}:{PORT}")
+    print("[*] Ctrl+C de dung server.")
     try:
         server.serve_forever()
     except KeyboardInterrupt:
-        print("\n[*] Da dung lab.")
+        print("[*] Da dung server.")
 
 
 if __name__ == "__main__":
