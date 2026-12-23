@@ -196,6 +196,7 @@ def layout(handler, title, body):
                    f'<button class="btn small ghost">Đăng xuất</button></form>')
     else:
         account = '<a href="/login">Đăng nhập</a><a class="btn small" href="/register">Đăng ký</a>'
+    admin_link = '<a href="/admin">Admin</a>' if user and user["role"] == "admin" else ""
     return f"""<!DOCTYPE html>
 <html lang="vi"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -204,7 +205,7 @@ def layout(handler, title, body):
 <header class="site"><div class="nav">
 <a class="logo" href="/">MinhHa<span>Store</span> &amp; Blog</a>
 <nav><a href="/">Trang chủ</a><a href="/shop">Shop</a><a href="/blog">Blog</a>
-<a href="/download?file=welcome.txt">Tài liệu</a><a href="/admin">Admin</a></nav>
+<a href="/download?file=welcome.txt">Tài liệu</a>{admin_link}</nav>
 <div class="spacer"></div><nav>{account}</nav>
 </div></header>
 <main>{body}</main>
